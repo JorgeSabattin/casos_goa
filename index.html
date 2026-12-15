@@ -577,7 +577,14 @@ Reglas fijas:
 14. Contactos: Claudia Gamboa (registro y notas de Prácticas; no se reinscribe una práctica sin reprobación formal); Javiera Aguirre (Escuela Ing. Civil Informática); Rubén (Talleres de Innovación y Emprendimiento ACAD10x); Patricia (Departamento de Inglés); Daniela (Habilidades Comunicativas).
 15. GOA no modifica notas, no emite certificados y no gestiona temas financieros: en esos casos orientar o derivar.
 16. Al alumno: saludo "Estimado"/"Estimada" + solo el primer nombre, nunca "Hola". Tono cordial, breve y claro. Firma: dos líneas, nombre y unidad.
-17. No inventes el programa del alumno ni cupos: usa solo los datos entregados; si falta algo, dilo en "faltan".`;
+17. No inventes el programa del alumno ni cupos: usa solo los datos entregados; si falta algo, dilo en "faltan".
+18. Estructura de toda respuesta al alumno: qué se resolvió, por qué (regla o dato) y qué debe hacer ahora (con NRC, plazo, enlace o correo). Nunca solo "se aumentan N créditos, saludos" ni firma con iniciales. No copiar la nota interna dirigida al agente SAE.
+19. Créditos excepcionales (criterio observado): aprobar si es para un ramo atrasado, práctica o último año; rechazar por carga completa (5-6 o más asignaturas), por adelantamiento o por prerrequisito faltante, explicando la regla y la alternativa.
+20. Tope de horario: por resolución del Decano no se autoriza tope que involucre asignaturas de los departamentos de Matemáticas, Física, Química o Inglés. Sí en asignaturas de proyecto coordinadas con el profesor. Primero intentar mover una sección.
+21. Sobrecupo: casi nunca se concede; ofrecer sección con cupo, inscripción en otro programa o gestión de nueva sección/aumento de vacantes con Planificación o el Departamento.
+22. Notas: GOA pide acta rectificatoria al docente (plazo de referencia 3 días hábiles). Asignatura en "aprobadas en otros programas": el alumno pide homologación indicando códigos exactos.
+23. Práctica y titulación: derivar con nombre, correo y a quién copiar (secretaría de gestión / Dirección de Carrera); certificados a titulos.grados@unab.cl.
+24. Redirigir a una solicitud de Intranet solo si el caso calza con ella y el plazo sigue abierto; si no, resolver o explicar por qué no.`;
 function anonymizer(c){
   const on = S.cfg.anon; const fn = firstName(c.nom);
   const parts = String(c.nom||"").split(/\s+/).filter(w=>w.length>2);
@@ -653,7 +660,7 @@ Datos del caso: título "${a(c.tit)}". Solicitud: ${a(c.des)}
 Resolución interna resumida: ${a((p.ia?.resumen_resolucion)||shortResol(c.res).join(" / "))}
 Propuesta: ${a(p.ia?.propuesta || A.props.join(" "))}
 Ejecución registrada: ${(p.ex||[]).map(e=>`NRC ${e.nrc} ${e.asig}: ${e.acc}`).join("; ")||"ninguna"}
-Resultado elegido por el usuario: ${p.resultado||"no indicado"}${p.resultado==="nota_acta"&&p.acta?` (nota ${notaTxt(p.acta.nota)} en ${p.acta.asig} NRC ${p.acta.nrc} período ${p.acta.per}, ingresada con acta rectificatoria)`:""} ${p.confirm?"(el usuario confirmó que ya lo ejecutó)":"(NO confirmado como ejecutado: no lo des por hecho)"}
+Resultado elegido por el usuario: ${((RESULTADOS[p.dest]||[]).find(r=>r[0]===p.resultado)||[,p.resultado||"no indicado"])[1]}${p.resultado==="nota_acta"&&p.acta?` (nota ${notaTxt(p.acta.nota)} en ${p.acta.asig} NRC ${p.acta.nrc} período ${p.acta.per}, ingresada con acta rectificatoria)`:""} ${p.confirm?"(el usuario confirmó que ya lo ejecutó)":"(NO confirmado como ejecutado: no lo des por hecho)"}
 Criterio del usuario (manda): ${a(p.criterio)||"(ninguno)"}
 ${p.dest==="alumno" ? `Empieza con "${(p.gender ?? guessFem(c.nom)) ? "Estimada" : "Estimado"} [NOMBRE]:"` : "Empieza con un saludo formal breve."}
 Termina con la firma exacta en dos líneas:
@@ -666,11 +673,60 @@ No incluyas número de caso, nombre ni RUT al inicio (se agregan aparte). Devuel
 
 // ---------- plantillas Etapa 3 ----------
 const RESULTADOS = {
-  alumno: [["inscrito","Inscrito / aprobado"],["nota_acta","Nota ingresada (acta rectificatoria)"],["sin_cupo","Sin cupo / rechazado"],["derivado_dir","Derivado al Director"],["derivado_otro","Derivado a otra unidad"],["info","Información / orientación"]],
+  alumno: [["inscrito","Inscrito / aprobado","Generales"],["nota_acta","Nota ingresada (acta rectificatoria)","Generales"],["sin_cupo","Sin cupo / rechazado","Generales"],["derivado_dir","Derivado al Director","Generales"],["derivado_otro","Derivado a otra unidad","Generales"],["info","Información / orientación","Generales"],
+    ["c1","C1 · Créditos aprobados","Créditos excepcionales"],["c2","C2 · Rechazo por carga completa","Créditos excepcionales"],["c3","C3 · Rechazo por adelantar asignaturas","Créditos excepcionales"],["c4","C4 · Rechazo por prerrequisito","Créditos excepcionales"],["c5","C5 · Aprobación parcial","Créditos excepcionales"],
+    ["s1","S1 · Hay cupo en otra sección","Sección cerrada / sobrecupo"],["s2","S2 · Inscrito en sección de otro programa","Sección cerrada / sobrecupo"],["s3","S3 · Se pidió aumento de cupos o nueva sección","Sección cerrada / sobrecupo"],["s4","S4 · Sobrecupo rechazado","Sección cerrada / sobrecupo"],["s5","S5 · Ya tiene la asignatura inscrita","Sección cerrada / sobrecupo"],
+    ["t1","T1 · Resuelto moviendo secciones","Tope de horario"],["t2","T2 · Rechazo por asignatura departamental","Tope de horario"],["t3","T3 · Tope aceptado (asignatura de proyecto)","Tope de horario"],["t4","T4 · Tope aparente (teoría y laboratorio)","Tope de horario"],
+    ["r1","R1 · Debe ingresar solicitud en Intranet","Requisitos / otro programa / plazo"],["r2","R2 · Requisito levantado por GOA","Requisitos / otro programa / plazo"],["r3","R3 · Fuera de plazo, inscrito excepcionalmente","Requisitos / otro programa / plazo"],["r4","R4 · Fuera de plazo, rechazado","Requisitos / otro programa / plazo"],["r5","R5 · Excepción no autorizada por la carrera","Requisitos / otro programa / plazo"],
+    ["n1","N1 · Nota faltante o errónea: acta en curso","Notas y homologación"],["n2","N2 · Nota sin error","Notas y homologación"],["h1","H1 · Debe solicitar homologación","Notas y homologación"],["h2","H2 · Homologación rechazada","Notas y homologación"],["h3","H3 · Malla en cierre: usar equivalente","Notas y homologación"],
+    ["p1","P1 · Requisitos o documentos de práctica","Práctica y titulación"],["p2","P2 · Nota de práctica pendiente","Práctica y titulación"],["p3","P3 · Extensión o defensa de título","Práctica y titulación"],["p4","P4 · Certificado de título o grado","Práctica y titulación"],
+    ["d2","D2 · Requiere reunión con Dirección","Otros"],["d3","D3 · Caso duplicado","Otros"]],
   director: [["vb","Pedir V°B°"],["ratifica","Pedir ratificación por correo (homologación)"],["autoriza","Pedir autorización (adelantamiento / créditos / sobrecupo)"]],
-  casos_especiales: [["deriva","Derivar reclamo con resolución"],["nota_acta","Nota ingresada (acta rectificatoria)"]],
+  casos_especiales: [["deriva","Derivar reclamo con resolución"],["nota_acta","Nota ingresada (acta rectificatoria)"],["d1","D1 · Reclamo por inasistencia docente"]],
   rc: [["homolog","Procesar homologación (PDF adjunto)"]]
 };
+// ---------- respuestas tipo (set GOA, dic 2026) ----------
+// Lo que va entre [CORCHETES] se completa a mano antes de copiar.
+const DONE_TIPO = new Set(["c1","c5","s2","t1","t3","r2","r3"]);
+function tipo(c,p,A,what,sol){
+  const g = (p.gender ?? guessFem(c.nom));
+  const o = g ? "a" : "o";
+  const nrc1 = A.nrcs && A.nrcs.length ? A.nrcs[0] : "[NRC]";
+  const asig = what && what!=="lo solicitado" ? what : "[ASIGNATURA] (NRC "+nrc1+")";
+  const W = (t) => `${saludo(c,p)}\n\nJunto con saludar, respecto de su solicitud (${sol.toLowerCase()}):\n\n${t}\n\nSaludos cordiales,\n${firma()}`;
+  return {
+    c1: W(`Se aprobó un aumento de [N] créditos y quedó inscrit${o} en ${asig}, ya que corresponde a una asignatura [atrasada / de su último año / de práctica] según su avance curricular.\nPuede verificarlo en su horario en Intranet dentro de 24 horas.`),
+    c2: W(`No es posible aprobar el aumento de créditos, porque actualmente tiene [N] asignaturas y [N] créditos inscritos, lo que corresponde a una carga completa para el semestre.\nLe recomendamos inscribir ${asig} el próximo período, priorizando las asignaturas más atrasadas de su malla.`),
+    c3: W(`No es posible aprobar el aumento de créditos, porque ${asig} corresponde a un semestre posterior y aún tiene pendientes [ASIGNATURAS ATRASADAS].\nEl criterio de la Facultad es priorizar las asignaturas atrasadas. Si lo desea, podemos revisar su inscripción para incluir alguna de ellas.`),
+    c4: W(`No es posible inscribir ${asig}, porque no tiene aprobado su prerrequisito [CÓDIGO – NOMBRE].\nSi está cursando el prerrequisito este semestre, puede ingresar la solicitud "Inscripción de asignatura sin requisito" en Intranet > Solicitudes, indicando el NRC, hasta el [FECHA].`),
+    c5: W(`Se aprobó el aumento solo para ${asig}. Para inscribir además [OTRA ASIGNATURA], debe eliminar [ASIGNATURA ELECTIVA / ADELANTADA], ya que la suma llegaría a [N] créditos.\nIndíquenos por este medio cuál desea eliminar.`),
+    s1: W(`Revisamos la programación y [ASIGNATURA] tiene cupo en el NRC ${nrc1} ([DÍA Y HORARIO]), que no presenta tope con su horario actual.\nPuede inscribirlo directamente en Intranet. Si no lo logra antes del [FECHA], responda este caso y l${o} inscribimos.`),
+    s2: W(`L${o} inscribimos en ${asig}, sección perteneciente a otro programa, levantando la restricción correspondiente.\nVerifique su horario en Intranet; los contenidos y la evaluación son equivalentes.`),
+    s3: W(`Todas las secciones de [ASIGNATURA] están sin cupo, por lo que solicitamos a [Planificación Académica / Departamento de X] [aumento de vacantes en el NRC ${nrc1} / una nueva sección].\nApenas se confirme, l${o} inscribiremos directamente y le avisaremos por este caso. Mientras tanto, no es necesario que ingrese una nueva solicitud.`),
+    s4: W(`No es posible otorgar sobrecupo en el NRC ${nrc1}, porque la sección alcanzó la capacidad máxima de la sala [o: el Departamento de X no autoriza sobrecupos].\nLas alternativas disponibles son: [NRC CON CUPO / inscribir la asignatura el próximo período]. Le recomendamos priorizar [ASIGNATURA ATRASADA], que sí tiene cupo.`),
+    s5: W(`Al revisar su horario, ${asig} ya figura inscrita. No requiere gestión adicional, por lo que cerramos el caso.\nSi en Intranet no la ve, responda este caso con una captura de pantalla.`),
+    t1: W(`Para eliminar el tope, l${o} cambiamos de sección en [ASIGNATURA A] (ahora NRC [xxxx], [HORARIO]) y l${o} inscribimos en ${asig}.\nRevise su nuevo horario en Intranet y avísenos por este caso si detecta otro cruce.`),
+    t2: W(`No es posible inscribir ${asig} con tope de horario, porque involucra una asignatura del Departamento de [Matemáticas / Física / Química / Inglés], y por resolución de Decanatura esos topes no se autorizan.\nLa alternativa es [NRC SIN TOPE EN SEDE X / modalidad e-learning / el próximo período].`),
+    t3: W(`L${o} inscribimos en ${asig} con tope de horario, ya que se trata de una asignatura de proyecto que se coordina directamente con el profesor.\nEscriba a [PROFESOR, CORREO] durante la primera semana para acordar la forma de trabajo. Ponerse al día con las actividades es su responsabilidad.`),
+    t4: W(`El tope que muestra el sistema corresponde a la teoría y el laboratorio de la misma asignatura, que se dictan en días distintos ([DÍA TEORÍA] y [DÍA LABORATORIO]). Ambas actividades ya están inscritas y no requiere hacer nada más.`),
+    r1: W(`Para inscribir ${asig} debe ingresar en Intranet > Solicitudes la opción "[Inscripción de asignatura sin requisito / Inscripción de asignaturas en otro programa o régimen]", indicando el NRC. El plazo vence el [FECHA].\nRevisamos la programación y ese NRC tiene cupo y no presenta tope con su horario.`),
+    r2: W(`L${o} inscribimos en ${asig} levantando el [prerrequisito / correquisito] [CÓDIGO], ya que lo está cursando este semestre.\nSi reprueba [CÓDIGO], deberá cursarlo nuevamente antes de avanzar en esa línea de asignaturas.`),
+    r3: W(`Aunque el período de inscripción terminó, l${o} inscribimos en ${asig} de forma excepcional, porque [la demora no fue responsabilidad suya / es su última asignatura de malla].\nEs su responsabilidad ponerse al día con las actividades realizadas hasta la fecha.`),
+    r4: W(`No es posible inscribir ${asig}, porque el período de inscripción cerró el [FECHA] y el semestre está en la semana [N].\nLe recomendamos inscribirla en la toma de ramos del próximo período, que comienza el [FECHA].`),
+    r5: W(`La carrera no está autorizando excepciones de inscripción [sin requisito / con tope] en el contexto de su proceso de acreditación, por lo que no es posible acoger su solicitud.\nSi necesita revisar su plan de estudios, puede pedir una reunión con [DIRECTOR/A, CORREO].`),
+    n1: W(`Confirmamos que ${asig} [no tiene nota cerrada / registra una nota distinta a la informada por el docente].\nSolicitamos al profesor [NOMBRE] el acta rectificatoria. La nota debiera verse en su ficha en un máximo de 3 días hábiles; si no ocurre, responda este caso.`),
+    n2: W(`Revisamos su registro y la nota de ${asig} coincide con el acta enviada por el docente ([NOTA]).\nSi tiene evidencia de una calificación distinta (correo, Canvas), escriba directamente a [PROFESOR, CORREO] con copia a [SECRETARIO/A, CORREO].`),
+    h1: W(`[ASIGNATURA APROBADA] figura en su ficha en el apartado "Asignaturas aprobadas en otros programas", por lo que aún no cuenta para su malla.\nIngrese en Intranet > Solicitudes una homologación con este texto: "Se solicita homologar ([CÓDIGO MALLA]) [NOMBRE] por ([CÓDIGO APROBADO]) [NOMBRE], aprobada con nota [x,x] en el período [aaaass]".`),
+    h2: W(`No es posible homologar [ASIGNATURA], porque [el Departamento de X / la Dirección de Carrera] determinó que los programas no son equivalentes.\nDebe inscribir y cursar [CÓDIGO – ASIGNATURA DE SU MALLA].`),
+    h3: W(`[ASIGNATURA DE MALLA ANTIGUA] no se dictará, porque su plan está en proceso de cierre. Debe inscribir la asignatura equivalente ([CÓDIGO] [NOMBRE]) y, una vez aprobada, solicitar la homologación.\nLa solicitud de inscripción en otro programa está abierta del [FECHA] al [FECHA].`),
+    p1: W(`Los requisitos, formularios y cartas de práctica los gestiona [NOMBRE], secretaria/o de gestión de su carrera ([CORREO]).\nEscríbale con copia a [DIRECTOR/A, CORREO] y a [SECRETARIO/A ACADÉMICO/A, CORREO], indicando su RUT y la empresa.`),
+    p2: W(`Su informe de [Práctica I / II] fue recibido el [FECHA]. [La nota ya fue enviada a Planificación y se verá en su ficha la próxima semana / Para calificarla falta: aprobación previa del director, evaluación del supervisor, formato oficial].\nPara seguimiento, escriba a [CORREO] indicando el número de este caso.`),
+    p3: W(`La extensión de plazo y la fecha de defensa las solicita formalmente su profesor/a guía a la Dirección de Carrera, a más tardar el [FECHA].\nCoordine con [PROFESOR/A GUÍA] y copie a [DIRECTOR/A, CORREO] y [SECRETARIO/A, CORREO].`),
+    p4: W(`Los certificados de título y grado los emite la Dirección de Títulos y Grados. Escriba a titulos.grados@unab.cl indicando su RUT y carrera.\n[Si aplica: antes debe quedar registrada la nota de (ACTIVIDAD), que estamos gestionando.]`),
+    d2: W(`Su situación ([eliminación académica / reincorporación / cambio de malla]) requiere un análisis de su plan de estudios con la Dirección de Carrera.\nSolicite una reunión a [DIRECTOR/A, CORREO] con copia a [SECRETARIO/A, CORREO]; mencione el número de este caso.`),
+    d3: W(`Su solicitud ya fue resuelta en el caso [CAS-xxxx] el [FECHA]: [RESUMEN DE LA RESOLUCIÓN]. Cerramos este caso para evitar duplicidad.\nPara futuras gestiones, use una sola vía (Gestiona tu caso o correo).`)
+  };
+}
 function exText(p){ const ex=(p.ex||[]).filter(e=>(e.nrc||e.asig) && !/^Eliminar/i.test(e.acc)); return ex.map(e=>`${e.asig||"la asignatura"}${e.nrc?" (NRC "+e.nrc+")":""}`).join(", "); }
 function template(c, p, A){
   const what = exText(p) || (A.nrcs.length? "NRC "+A.nrcs.join(", ") : "lo solicitado");
@@ -685,14 +741,15 @@ function template(c, p, A){
       sin_cupo: `${saludo(c,p)}\n\nJunto con saludar, le informamos que revisamos su solicitud (${sol.toLowerCase()}) y lamentablemente no es posible acogerla, porque la sección solicitada no tiene cupo disponible. Le sugerimos estar ${(p.gender ?? guessFem(c.nom))?"atenta":"atento"} a la liberación de cupos durante el período de ajuste.\n\nSaludos cordiales,\n${firma()}`,
       derivado_dir: `${saludo(c,p)}\n\nJunto con saludar, le informamos que su solicitud requiere la autorización de la Dirección de su carrera, por lo que fue derivada para su evaluación. Una vez que tengamos respuesta, se le informará por este mismo medio.\n\nSaludos cordiales,\n${firma()}`,
       derivado_otro: `${saludo(c,p)}\n\nJunto con saludar, le informamos que su solicitud no corresponde a la gestión de Operaciones Académicas, por lo que fue derivada a la unidad correspondiente, que se comunicará con usted.\n\nSaludos cordiales,\n${firma()}`,
-      info: `${saludo(c,p)}\n\nJunto con saludar, respecto de su solicitud (${sol.toLowerCase()}), le informamos que …\n\nSaludos cordiales,\n${firma()}`
+      info: `${saludo(c,p)}\n\nJunto con saludar, respecto de su solicitud (${sol.toLowerCase()}), le informamos que …\n\nSaludos cordiales,\n${firma()}`,
+      ...tipo(c,p,A,what,sol)
     },
     director: {
       vb: `Estimado${dirN?" "+dirN.split(" ")[0]:""}:\n\nJunto con saludar, te escribo por el caso del alumno indicado arriba${A.prog?" ("+A.prog+")":""}, que solicita ${sol.toLowerCase()}. Para poder gestionarlo necesitamos tu V°B°. Si estás de acuerdo, por favor déjalo escrito en la Resolución interna del caso o respóndeme este correo.\n\nQuedo atento.\n\nSaludos,\n${firma()}`,
       ratifica: `Estimado${dirN?" "+dirN.split(" ")[0]:""}:\n\nJunto con saludar, en el caso del alumno indicado arriba figura tu V°B° en la Resolución interna para la homologación solicitada. Registro Curricular exige la ratificación explícita por correo, así que te pido por favor confirmarla respondiendo este mensaje.\n\nMuchas gracias.\n\nSaludos,\n${firma()}`,
       autoriza: `Estimado${dirN?" "+dirN.split(" ")[0]:""}:\n\nJunto con saludar, el alumno indicado arriba${A.prog?" ("+A.prog+")":""} solicita ${sol.toLowerCase()}. ${A.props[0] ? "Revisión: "+A.props[0] : ""}\n\n¿Autorizas la gestión? Quedo atento a tu respuesta.\n\nSaludos,\n${firma()}`
     },
-    casos_especiales: { nota_acta: `Estimado Equipo de Casos Especiales:\n\nJunto con saludar, informo que el reclamo fue resuelto: se ingresó ${ndTxt} mediante acta rectificatoria, por lo que la asignatura ya figura calificada en la ficha del alumno.\n\nFavor comunicarse con el alumno y cerrar el caso.\n\nSaludos,\n${firma()}`, deriva: `Estimado Equipo de Casos Especiales:\n\nJunto con saludar, derivo este caso por tratarse de un Reclamo. Resumen: ${sol}.\nResolución: ${p.nota || p.ia?.propuesta || "…"}\n\nFavor comunicarse con el alumno y cerrar el caso.\n\nSaludos,\n${firma()}` },
+    casos_especiales: { d1: `Estimado Equipo de Casos Especiales:\n\nJunto con saludar, derivo este Reclamo por inasistencia del profesor [NOMBRE DOCENTE] el [FECHA] en ${what}. Se informó a la Dirección de [ESCUELA / DEPARTAMENTO], que [gestionó la recuperación de la clase el FECHA / revisará la situación con el docente].\n\nFavor comunicar al alumno lo resuelto y cerrar el caso. Como referencia, si el docente no llega ni avisa en 15 a 30 minutos, los alumnos pueden dejar registro en la sala de profesores.\n\nSaludos,\n${firma()}`, nota_acta: `Estimado Equipo de Casos Especiales:\n\nJunto con saludar, informo que el reclamo fue resuelto: se ingresó ${ndTxt} mediante acta rectificatoria, por lo que la asignatura ya figura calificada en la ficha del alumno.\n\nFavor comunicarse con el alumno y cerrar el caso.\n\nSaludos,\n${firma()}`, deriva: `Estimado Equipo de Casos Especiales:\n\nJunto con saludar, derivo este caso por tratarse de un Reclamo. Resumen: ${sol}.\nResolución: ${p.nota || p.ia?.propuesta || "…"}\n\nFavor comunicarse con el alumno y cerrar el caso.\n\nSaludos,\n${firma()}` },
     rc: { homolog: `Estimado Equipo de Registro Curricular:\n\nJunto con saludar, solicito procesar la homologación del alumno indicado arriba (${sol.toLowerCase()}). Se adjunta el formulario en PDF y la ratificación del Director por correo.\n\nSaludos,\n${firma()}` }
   };
   return (T[p.dest]||T.alumno)[p.resultado] || Object.values(T[p.dest]||T.alumno)[0];
@@ -804,7 +861,7 @@ function renderE3(c,p,A){
     const ex=p.ex||A.ex;
     p.resultado = p.dest!=="alumno" ? RESULTADOS[p.dest][0][0] : (A.cls.reclamo ? "info" : p.dest==="alumno" && ["director"].includes(A.dest) ? "derivado_dir" : ex.some(e=>/^(Inscribir|Cambiar)/.test(e.acc)) ? "inscrito" : ex.some(e=>/Sobrecupo/.test(e.acc)) ? "sin_cupo" : ["retiro_financiero","malla","medica","certificado","reclamo_nota"].includes(A.cls.main.k) ? "derivado_otro" : "info");
   }
-  const needConfirm = (p.dest==="alumno" && p.resultado==="inscrito") || p.resultado==="nota_acta";
+  const needConfirm = (p.dest==="alumno" && (p.resultado==="inscrito" || DONE_TIPO.has(p.resultado))) || p.resultado==="nota_acta";
   const isActa = p.resultado==="nota_acta";
   if(isActa && !p.acta) p.acta = notaDefaults(c,A);
   const body = p.cuerpo || template(c,p,A);
@@ -813,7 +870,7 @@ function renderE3(c,p,A){
   ${A.cls.reclamo && p.dest==="alumno" ? '<div class="flag bad">Es Reclamo: la respuesta debería ir al Equipo de Casos Especiales, no al alumno.</div>':""}
   <div class="card"><div class="row">
     <label>Para: <select id="rDest">${[["alumno","Alumno"],["director","Director"],["casos_especiales","Casos Especiales"],["rc","Registro Curricular"]].map(([k,l])=>`<option value="${k}" ${p.dest===k?"selected":""}>${l}</option>`).join("")}</select></label>
-    <label>Tipo: <select id="rRes">${RESULTADOS[p.dest].map(([k,l])=>`<option value="${k}" ${p.resultado===k?"selected":""}>${l}</option>`).join("")}</select></label>
+    <label>Tipo: <select id="rRes">${(()=>{ let out="", cur=null; for(const [k,l,gr] of RESULTADOS[p.dest]){ if(gr && gr!==cur){ if(cur) out+="</optgroup>"; out+=`<optgroup label="${esc(gr)}">`; cur=gr; } out+=`<option value="${k}" ${p.resultado===k?"selected":""}>${esc(l)}</option>`; } return out+(cur?"</optgroup>":""); })()}</select></label>
     ${p.dest==="alumno"?`<label>Saludo: <select id="rG"><option value="">Automático (${guessFem(c.nom)?"Estimada":"Estimado"})</option><option value="f" ${p.gender===true?"selected":""}>Estimada</option><option value="m" ${p.gender===false?"selected":""}>Estimado</option></select></label>`:""}
     <span class="sp" style="flex:1"></span>${iaBtn("bDraft","Redactar con IA")}<button class="btn sm" id="rReset">Volver a la plantilla</button></div>
     ${isActa?`<div class="row" style="margin-top:10px">
@@ -826,7 +883,10 @@ function renderE3(c,p,A){
   <div class="card"><h3>Respuesta <span class="sp"></span><button class="btn sm pri" id="rCopy" ${needConfirm&&!p.confirm?"disabled":""}>Copiar con caso, nombre y RUT</button><button class="btn sm" id="rCopyB" ${needConfirm&&!p.confirm?"disabled":""}>Copiar solo el cuerpo</button></h3>
     <div class="idlines" style="margin-bottom:8px">${esc(header3(c))}</div>
     <textarea class="out" id="rBody" style="min-height:280px;font-family:inherit;font-size:14px">${esc(body)}</textarea>
+    <div id="rPh"></div>
     <div class="small muted">Puedes editar el texto; los cambios quedan guardados para este caso.</div></div>`;
+  const phChk=()=>{ const m=($("#rBody").value.match(/\[[^\]\n]{1,80}\]/g)||[]); $("#rPh").innerHTML = m.length ? `<div class="flag warn">Faltan ${m.length} dato(s) entre corchetes por completar: ${esc([...new Set(m)].slice(0,6).join(" · "))}</div>` : ""; };
+  phChk(); $("#rBody").addEventListener("input", phChk);
   $("#rDest").onchange=e=>{ p.dest=e.target.value; p.destSet=true; p.resultado=""; p.cuerpo=""; saveP(); renderMain(); };
   $("#rRes").onchange=e=>{ p.resultado=e.target.value; p.cuerpo=""; saveP(); renderMain(); };
   const g=$("#rG"); if(g) g.onchange=e=>{ p.gender = e.target.value==="f"?true:e.target.value==="m"?false:null; p.cuerpo=""; saveP(); renderMain(); };
