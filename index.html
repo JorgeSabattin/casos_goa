@@ -258,7 +258,7 @@ async function handleFiles(list){
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
       let hi = rows.findIndex(r => r && r.some(v=>v==="Número de caso"));
-      if(hi>=0){ loadCases(rows, hi, f.name); msgs.push(`${f.name}: ${S.cases.length} casos`); continue; }
+      if(hi>=0){ loadCases(rows, hi, f.name, f.lastModified); msgs.push(`${f.name}: ${S.cases.length} casos`); continue; }
       hi = rows.findIndex(r => r && r.includes("NRC") && r.includes("Vacantes"));
       if(hi>=0){ const n=loadSya(rows, hi, f.name); msgs.push(`${f.name}: ${n} filas syaproa`); continue; }
       msgs.push(`${f.name}: no reconocido (no es "Todos mis casos" ni syaproa)`);
@@ -267,7 +267,7 @@ async function handleFiles(list){
   toast(msgs.join(" · "));
   renderQueue(); if(!S.sel) { const q=queue(); if(q.length) select(q[0].num); else renderMain(); } else renderMain();
 }
-function loadCases(rows, hi, name){
+function loadCases(rows, hi, name, fileTime){
   const h = rows[hi]; const ix = n => h.indexOf(n);
   const col = {num:ix("Número de caso"), tit:ix("Título de caso"), tipo:ix("Tipo de caso"), tipo0:ix("Tipo de caso inicial"), nom:ix("Contacto"), cat:ix("Categoría"), est:ix("Estado"), raz:ix("Razón para el estado"), rut:ix("Rut (Contacto) (Contacto)"), rut2:ix("Rut (Contacto encargado) (Contacto)"), res:ix("Resolución"), des:ix("Descripción"), fc:ix("Fecha de creación"), fm:ix("(No modificar) Fecha de modificación")};
   const out=[];
@@ -278,6 +278,13 @@ function loadCases(rows, hi, name){
     out.push({num:String(g("num")).trim(), tit:g("tit")||"", tipo:g("tipo")||g("tipo0")||"", nom:String(g("nom")||"").trim(), cat:g("cat")||"", est:g("est")||"", raz:g("raz")||"", rut:rutClean(g("rut")||g("rut2")), res:String(g("res")||""), des:String(g("des")||""), fc});
   }
   S.cases = out; S.casesFile = name + " · cargado " + fmtDate(new Date()); saveCases();
+  // casos cerrados en la app antes de este export, que el CRM todavía muestra activos: vuelven a la cola marcados
+  const tExp = fileTime || Date.now(); let back=0;
+  out.forEach(c=>{ const pe=S.per[c.num]; if(!pe) return;
+    const activo = !c.est || /activo/i.test(c.est);
+    if(pe.estado==="resuelto" && activo && pe.closedAt && new Date(pe.closedAt).getTime() < tExp){ if(!pe.sigueActivo) back++; pe.sigueActivo=true; }
+    else if(pe.sigueActivo && !activo) delete pe.sigueActivo; });
+  saveP(); if(back) setTimeout(()=>toast(`${back} caso${back===1?"":"s"} cerrado${back===1?"":"s"} en la app sigue${back===1?"":"n"} activo${back===1?"":"s"} en el CRM: volvieron a la cola`),1500);
 }
 function loadSya(rows, hi, name){
   const h = rows[hi]; const ix = n => h.indexOf(n);
@@ -521,20 +528,21 @@ function queue(){
   const q = norm($("#qSearch").value||"");
   let L = S.cases.slice();
   if($("#qActive").checked) L = L.filter(c=>!c.est || /activo/i.test(c.est));
-  if(!$("#qShowDone").checked) L = L.filter(c=>!["resuelto","no_mio"].includes(P(c.num).estado) || c.num===S.sel);
+  if(!$("#qShowDone").checked) L = L.filter(c=>!oculto(c) || c.num===S.sel);
   if(q) L = L.filter(c=> norm(c.num+" "+c.nom+" "+c.rut+" "+c.tit+" "+c.des+" "+c.res).includes(q));
   L.sort((a,b)=> (/reclamo/i.test(b.tipo)?1:0)-(/reclamo/i.test(a.tipo)?1:0) || ((a.fc?.getTime()||0)-(b.fc?.getTime()||0)));
   return L;
 }
+function oculto(c){ const pe=P(c.num); return ["resuelto","no_mio"].includes(pe.estado) && !pe.sigueActivo; }
 const EST = {pendiente:["","Pendiente"], espera:["warn","En espera"], resuelto:["ok","Cerrado"], no_mio:["","No es mío"]};
 function renderQueue(){
   const L = queue();
-  const closed = S.cases.filter(c=>["resuelto","no_mio"].includes(P(c.num).estado)).length;
-  $("#qCount").textContent = S.cases.length ? `${L.filter(c=>!["resuelto","no_mio"].includes(P(c.num).estado)).length} por resolver · ${closed} cerrado${closed===1?"":"s"} · reclamos primero, luego más antiguos` : "";
+  const closed = S.cases.filter(oculto).length;
+  $("#qCount").textContent = S.cases.length ? `${L.filter(c=>!oculto(c)).length} por resolver · ${closed} cerrado${closed===1?"":"s"} · reclamos primero, luego más antiguos` : "";
   $("#filesInfo").innerHTML = (S.casesFile? `Casos: ${esc(S.casesFile)}<br>`:"") + (S.syaFiles.length ? "Syaproa: "+S.syaFiles.map(esc).join("<br>") : (S.cases.length? "Syaproa: no cargado":""));
   $("#qList").innerHTML = L.map(c=>{ const e=EST[P(c.num).estado]||EST.pendiente;
     return `<div class="qi ${S.sel===c.num?"sel":""}" data-n="${esc(c.num)}"><div class="n">${esc(c.num)}</div><div class="t">${esc(titleCase(c.nom))}</div>
-    <div class="m">${/reclamo/i.test(c.tipo)?'<span class="pill bad">Reclamo</span>':""}<span>${fmtDate(c.fc)}</span>${e[0]||P(c.num).estado!=="pendiente"?`<span class="pill ${e[0]}">${e[1]}</span>`:""}<span title="${esc(c.tit)}">${esc(String(c.tit).slice(0,34))}</span></div></div>`; }).join("");
+    <div class="m">${/reclamo/i.test(c.tipo)?'<span class="pill bad">Reclamo</span>':""}<span>${fmtDate(c.fc)}</span>${P(c.num).sigueActivo?'<span class="pill warn" title="Lo cerraste en la app, pero en el último export del CRM sigue activo">Cerrado en la app · sigue activo en el CRM</span>':(e[0]||P(c.num).estado!=="pendiente"?`<span class="pill ${e[0]}">${e[1]}</span>`:"")}<span title="${esc(c.tit)}">${esc(String(c.tit).slice(0,34))}</span></div></div>`; }).join("");
 }
 $("#qList").addEventListener("click", e=>{ const d=e.target.closest(".qi"); if(d) select(d.dataset.n); });
 ["#qSearch","#qActive","#qShowDone"].forEach(s=>$(s).addEventListener("input", renderQueue));
@@ -542,7 +550,7 @@ function select(num){ S.sel=num; S.tab=1; renderQueue(); renderMain(); $("main")
 function closeCase(c){
   const p=P(c.num); const L=queue(); const i=L.findIndex(x=>x.num===c.num);
   if(!p.nota && p.notaAuto) p.nota=p.notaAuto;
-  p.estado="resuelto"; p.closedAt=new Date().toISOString(); saveP();
+  p.estado="resuelto"; p.closedAt=new Date().toISOString(); delete p.sigueActivo; saveP();
   const next = L.slice(i+1).concat(L.slice(0,i)).find(x=>!["resuelto","no_mio"].includes(P(x.num).estado));
   toast(`${c.num} cerrado`+(next?"":" · no quedan casos pendientes"));
   if(next) select(next.num); else { S.sel=null; renderQueue(); renderMain(); }
@@ -766,17 +774,17 @@ function renderMain(){
   const p = P(c.num); const A = analyze(c);
   const L = queue(); const i = L.findIndex(x=>x.num===c.num);
   m.innerHTML = `
-  <div class="topbar"><span class="title" title="${esc(c.tit)}">${esc(c.tit)}</span>${A.cls.reclamo?'<span class="pill bad">Reclamo</span>':`<span class="pill">${esc(c.tipo)}</span>`}<span class="pill info">${esc(A.cls.main.l)}</span><span class="pill">${esc(c.raz||c.est)}</span><span class="pill">creado ${fmtDate(c.fc)}</span>
+  <div class="topbar"><span class="title" title="${esc(c.tit)}">${esc(c.tit)}</span>${A.cls.reclamo?'<span class="pill bad">Reclamo</span>':`<span class="pill">${esc(c.tipo)}</span>`}<span class="pill info">${esc(A.cls.main.l)}</span><span class="pill">${esc(c.raz||c.est)}</span><span class="pill">creado ${fmtDate(c.fc)}</span>${p.sigueActivo?'<span class="pill warn">Cerrado en la app · sigue activo en el CRM</span>':""}
     <span class="sp" style="flex:1"></span>
     <select id="eEstado">${Object.entries(EST).map(([k,v])=>`<option value="${k}" ${p.estado===k?"selected":""}>${v[1]}</option>`).join("")}</select>
-    ${["resuelto","no_mio"].includes(p.estado) ? `<button class="btn" id="bReopen">Reabrir</button>` : `<button class="btn" id="bClose" style="border-color:var(--ok);color:var(--ok)">✓ Cerrar caso</button>`}
+    ${p.sigueActivo ? `<button class="btn" id="bReopen">Reabrir</button><button class="btn" id="bClose" title="Ya lo resolviste; solo falta cerrarlo en el CRM" style="border-color:var(--ok);color:var(--ok)">✓ Mantener cerrado</button>` : ["resuelto","no_mio"].includes(p.estado) ? `<button class="btn" id="bReopen">Reabrir</button>` : `<button class="btn" id="bClose" style="border-color:var(--ok);color:var(--ok)">✓ Cerrar caso</button>`}
     <button class="btn" id="bPrev">← Anterior</button><span class="small muted">${i+1}/${L.length}</span><button class="btn pri" id="bNext">Seguimos →</button></div>
   <div class="tabs">${[1,2,3].map(n=>`<button class="tab ${S.tab===n?"on":""}" data-t="${n}">${["","Etapa 1 · Identificación","Etapa 2 · Ejecución","Etapa 3 · Respuesta"][n]}</button>`).join("")}</div>
   <div id="tabBody"></div>`;
-  $("#eEstado").onchange = e=>{ p.estado=e.target.value; saveP(); if(["resuelto","no_mio"].includes(p.estado)) closeCase(c); else { renderQueue(); renderMain(); } };
+  $("#eEstado").onchange = e=>{ p.estado=e.target.value; if(p.estado!=="resuelto") delete p.sigueActivo; saveP(); if(["resuelto","no_mio"].includes(p.estado)) closeCase(c); else { renderQueue(); renderMain(); } };
   $("#bPrev").onclick=()=>step(-1); $("#bNext").onclick=()=>step(1);
   const bc=$("#bClose"); if(bc) bc.onclick=()=>closeCase(c);
-  const br=$("#bReopen"); if(br) br.onclick=()=>{ p.estado="pendiente"; saveP(); renderQueue(); renderMain(); toast("Caso reabierto"); };
+  const br=$("#bReopen"); if(br) br.onclick=()=>{ p.estado="pendiente"; delete p.sigueActivo; saveP(); renderQueue(); renderMain(); toast("Caso reabierto"); };
   m.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{ S.tab=+b.dataset.t; renderMain(); });
   ({1:renderE1,2:renderE2,3:renderE3})[S.tab](c,p,A);
 }
