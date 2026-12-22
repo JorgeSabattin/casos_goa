@@ -116,7 +116,7 @@ label.f{display:block;margin:10px 0 3px;font-weight:600;font-size:13px}
       <input type="search" id="qSearch" placeholder="Buscar caso, alumno, RUT, NRC…">
       <div class="row small">
         <label><input type="checkbox" id="qActive" checked> Solo activos</label>
-        <label><input type="checkbox" id="qShowDone"> Mostrar cerrados</label>
+        <label><input type="checkbox" id="qShowDone"> Mostrar cerrados y derivados</label>
       </div>
       <div class="small muted" id="qCount"></div>
     </div>
@@ -170,7 +170,7 @@ label.f{display:block;margin:10px 0 3px;font-weight:600;font-size:13px}
       <li><b>Etapa 1</b>: caso, nombre, RUT, texto de la solicitud, resolución interna, resúmenes, propuesta por reglas, cruce con syaproa y casos parecidos ya resueltos. Si escribes los NRC que el alumno ya tiene inscritos, revisa choques de horario.</li>
       <li><b>Etapa 2</b> (ejecución): NRC + acción + asignatura en el formato de bloque (misma acción → una línea al final; acciones distintas → una línea por NRC).</li>
       <li><b>Etapa 3</b> (respuesta): alumno, Director, Casos Especiales o Registro Curricular, siempre con caso, nombre y RUT primero.</li>
-      <li><b>✓ Cerrar caso</b> lo saca de la cola y pasa al siguiente pendiente ("Mostrar cerrados" los vuelve a mostrar; "Reabrir" lo devuelve). En casos de nota, <b>Resolver con acta rectificatoria</b> pide la nota y arma el texto para Casos Especiales (reclamo) o el alumno.</li>
+      <li><b>✓ Cerrar caso</b> lo saca de la cola y pasa al siguiente pendiente ("Mostrar cerrados y derivados" los vuelve a mostrar; "Reabrir" lo devuelve). <b>↪ Derivado</b> también lo saca de la cola, y no vuelve aunque siga activo en el CRM. En casos de nota, <b>Resolver con acta rectificatoria</b> pide la nota y arma el texto para Casos Especiales (reclamo) o el alumno.</li>
       <li>Estado y nota de cada caso quedan guardados en este navegador. <b>Resumen de sesión</b> genera la tabla Caso | Alumno | Solicitud | Resolución en Word.</li>
     </ol>
     <p><b>Con IA (opcional)</b>: en Ajustes pega una API key. Aparecen "Analizar con IA" (Etapa 1) y "Redactar con IA" (Etapa 3). En el cuadro <b>Tu criterio</b> puedes darle instrucciones ("ya lo inscribí en 19636", "negar por adelantamiento") y la IA las respeta.</p>
@@ -533,12 +533,12 @@ function queue(){
   L.sort((a,b)=> (/reclamo/i.test(b.tipo)?1:0)-(/reclamo/i.test(a.tipo)?1:0) || ((a.fc?.getTime()||0)-(b.fc?.getTime()||0)));
   return L;
 }
-function oculto(c){ const pe=P(c.num); return ["resuelto","no_mio"].includes(pe.estado) && !pe.sigueActivo; }
-const EST = {pendiente:["","Pendiente"], espera:["warn","En espera"], resuelto:["ok","Cerrado"], no_mio:["","No es mío"]};
+function oculto(c){ const pe=P(c.num); return ["resuelto","derivado","no_mio"].includes(pe.estado) && !pe.sigueActivo; }
+const EST = {pendiente:["","Pendiente"], espera:["warn","En espera"], derivado:["info","Derivado"], resuelto:["ok","Cerrado"], no_mio:["","No es mío"]};
 function renderQueue(){
   const L = queue();
-  const closed = S.cases.filter(oculto).length;
-  $("#qCount").textContent = S.cases.length ? `${L.filter(c=>!oculto(c)).length} por resolver · ${closed} cerrado${closed===1?"":"s"} · reclamos primero, luego más antiguos` : "";
+  const der = S.cases.filter(c=>P(c.num).estado==="derivado").length; const closed = S.cases.filter(oculto).length - der;
+  $("#qCount").textContent = S.cases.length ? `${L.filter(c=>!oculto(c)).length} por resolver · ${closed} cerrado${closed===1?"":"s"} · ${der} derivado${der===1?"":"s"} · reclamos primero, luego más antiguos` : "";
   $("#filesInfo").innerHTML = (S.casesFile? `Casos: ${esc(S.casesFile)}<br>`:"") + (S.syaFiles.length ? "Syaproa: "+S.syaFiles.map(esc).join("<br>") : (S.cases.length? "Syaproa: no cargado":""));
   $("#qList").innerHTML = L.map(c=>{ const e=EST[P(c.num).estado]||EST.pendiente;
     return `<div class="qi ${S.sel===c.num?"sel":""}" data-n="${esc(c.num)}"><div class="n">${esc(c.num)}</div><div class="t">${esc(titleCase(c.nom))}</div>
@@ -547,12 +547,12 @@ function renderQueue(){
 $("#qList").addEventListener("click", e=>{ const d=e.target.closest(".qi"); if(d) select(d.dataset.n); });
 ["#qSearch","#qActive","#qShowDone"].forEach(s=>$(s).addEventListener("input", renderQueue));
 function select(num){ S.sel=num; S.tab=1; renderQueue(); renderMain(); $("main").scrollTop=0; }
-function closeCase(c){
+function closeCase(c, estado="resuelto"){
   const p=P(c.num); const L=queue(); const i=L.findIndex(x=>x.num===c.num);
   if(!p.nota && p.notaAuto) p.nota=p.notaAuto;
-  p.estado="resuelto"; p.closedAt=new Date().toISOString(); delete p.sigueActivo; saveP();
-  const next = L.slice(i+1).concat(L.slice(0,i)).find(x=>!["resuelto","no_mio"].includes(P(x.num).estado));
-  toast(`${c.num} cerrado`+(next?"":" · no quedan casos pendientes"));
+  p.estado=estado; p.closedAt=new Date().toISOString(); delete p.sigueActivo; saveP();
+  const next = L.slice(i+1).concat(L.slice(0,i)).find(x=>!oculto(x));
+  toast(`${c.num} ${{resuelto:"cerrado",derivado:"derivado: salió de la cola",no_mio:"marcado como no es mío"}[estado]}`+(next?"":" · no quedan casos pendientes"));
   if(next) select(next.num); else { S.sel=null; renderQueue(); renderMain(); }
 }
 function step(d){ const L=queue(); const i=L.findIndex(c=>c.num===S.sel); const n=L[i+d]; if(n) select(n.num); else toast(d>0?"No hay más casos en la cola":"Es el primero"); }
@@ -773,17 +773,19 @@ function renderMain(){
   if(!c){ m.innerHTML = `<div class="empty"><p>Elige un caso de la cola.</p></div>`; return; }
   const p = P(c.num); const A = analyze(c);
   const L = queue(); const i = L.findIndex(x=>x.num===c.num);
+  const bDer = `<button class="btn" id="bDeriv" title="Lo derivaste al Director u otra unidad: sale de la cola aunque siga activo en el CRM" style="border-color:var(--accent);color:var(--accent)">↪ Derivado</button>`;
   m.innerHTML = `
   <div class="topbar"><span class="title" title="${esc(c.tit)}">${esc(c.tit)}</span>${A.cls.reclamo?'<span class="pill bad">Reclamo</span>':`<span class="pill">${esc(c.tipo)}</span>`}<span class="pill info">${esc(A.cls.main.l)}</span><span class="pill">${esc(c.raz||c.est)}</span><span class="pill">creado ${fmtDate(c.fc)}</span>${p.sigueActivo?'<span class="pill warn">Cerrado en la app · sigue activo en el CRM</span>':""}
     <span class="sp" style="flex:1"></span>
     <select id="eEstado">${Object.entries(EST).map(([k,v])=>`<option value="${k}" ${p.estado===k?"selected":""}>${v[1]}</option>`).join("")}</select>
-    ${p.sigueActivo ? `<button class="btn" id="bReopen">Reabrir</button><button class="btn" id="bClose" title="Ya lo resolviste; solo falta cerrarlo en el CRM" style="border-color:var(--ok);color:var(--ok)">✓ Mantener cerrado</button>` : ["resuelto","no_mio"].includes(p.estado) ? `<button class="btn" id="bReopen">Reabrir</button>` : `<button class="btn" id="bClose" style="border-color:var(--ok);color:var(--ok)">✓ Cerrar caso</button>`}
+    ${p.sigueActivo ? `<button class="btn" id="bReopen">Reabrir</button><button class="btn" id="bClose" title="Ya lo resolviste; solo falta cerrarlo en el CRM" style="border-color:var(--ok);color:var(--ok)">✓ Mantener cerrado</button>${bDer}` : ["resuelto","derivado","no_mio"].includes(p.estado) ? `<button class="btn" id="bReopen">Reabrir</button>` : `<button class="btn" id="bClose" style="border-color:var(--ok);color:var(--ok)">✓ Cerrar caso</button>${bDer}`}
     <button class="btn" id="bPrev">← Anterior</button><span class="small muted">${i+1}/${L.length}</span><button class="btn pri" id="bNext">Seguimos →</button></div>
   <div class="tabs">${[1,2,3].map(n=>`<button class="tab ${S.tab===n?"on":""}" data-t="${n}">${["","Etapa 1 · Identificación","Etapa 2 · Ejecución","Etapa 3 · Respuesta"][n]}</button>`).join("")}</div>
   <div id="tabBody"></div>`;
-  $("#eEstado").onchange = e=>{ p.estado=e.target.value; if(p.estado!=="resuelto") delete p.sigueActivo; saveP(); if(["resuelto","no_mio"].includes(p.estado)) closeCase(c); else { renderQueue(); renderMain(); } };
+  $("#eEstado").onchange = e=>{ p.estado=e.target.value; if(p.estado!=="resuelto") delete p.sigueActivo; saveP(); if(["resuelto","derivado","no_mio"].includes(p.estado)) closeCase(c, p.estado); else { renderQueue(); renderMain(); } };
   $("#bPrev").onclick=()=>step(-1); $("#bNext").onclick=()=>step(1);
   const bc=$("#bClose"); if(bc) bc.onclick=()=>closeCase(c);
+  const bd=$("#bDeriv"); if(bd) bd.onclick=()=>closeCase(c,"derivado");
   const br=$("#bReopen"); if(br) br.onclick=()=>{ p.estado="pendiente"; delete p.sigueActivo; saveP(); renderQueue(); renderMain(); toast("Caso reabierto"); };
   m.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{ S.tab=+b.dataset.t; renderMain(); });
   ({1:renderE1,2:renderE2,3:renderE3})[S.tab](c,p,A);
@@ -913,12 +915,12 @@ function renderE3(c,p,A){
 
 // ---------- resumen de sesión ----------
 function sumRows(){
-  return S.cases.filter(c=>{ const p=S.per[c.num]; return p && (p.estado==="resuelto"||p.estado==="espera"||p.nota); })
-    .map(c=>{ const p=P(c.num); const A=analyze(c); return [c.num, titleCase(c.nom), p.ia?.solicita || solicitaResumen(c,A.cls), (p.nota||p.notaAuto||p.ia?.propuesta||"") + (p.estado==="espera"?" (en espera)":"")]; });
+  return S.cases.filter(c=>{ const p=S.per[c.num]; return p && (p.estado==="resuelto"||p.estado==="derivado"||p.estado==="espera"||p.nota); })
+    .map(c=>{ const p=P(c.num); const A=analyze(c); return [c.num, titleCase(c.nom), p.ia?.solicita || solicitaResumen(c,A.cls), (p.nota||p.notaAuto||p.ia?.propuesta||"") + (p.estado==="espera"?" (en espera)":p.estado==="derivado"?" (derivado)":"")]; });
 }
 function openSum(){
   const R=sumRows();
-  $("#sumBody").innerHTML = R.length ? `<p class="small muted">Incluye los casos cerrados o en espera, y los que tienen nota. La columna Resolución usa tu nota ("Tu criterio / nota interna").</p><table class="t"><tr><th>Caso</th><th>Alumno</th><th>Solicitud</th><th>Resolución</th></tr>${R.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table><p><b>Total: ${R.length} casos</b></p>` : "<p>Aún no hay casos cerrados ni en espera.</p>";
+  $("#sumBody").innerHTML = R.length ? `<p class="small muted">Incluye los casos cerrados, derivados o en espera, y los que tienen nota. La columna Resolución usa tu nota ("Tu criterio / nota interna").</p><table class="t"><tr><th>Caso</th><th>Alumno</th><th>Solicitud</th><th>Resolución</th></tr>${R.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table><p><b>Total: ${R.length} casos</b></p>` : "<p>Aún no hay casos cerrados, derivados ni en espera.</p>";
   $("#dSum").showModal();
 }
 $("#sCopy").onclick=()=>copy(["Caso\tAlumno\tSolicitud\tResolución"].concat(sumRows().map(r=>r.map(x=>String(x).replace(/\s+/g," ")).join("\t"))).join("\n"));
